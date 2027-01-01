@@ -6,3 +6,23 @@ test example-paths {installed examples are discoverable without starting servers
         file isfile [::oauth2::examples::path $name]
     }
 } -result {1 1 1 1 1}
+
+test google-accounts {the account mount offers Google login without contacting Google} -setup {
+    source [::oauth2::examples::path web-user-google.tcl]
+    set db [::tpersist::db_connect -database :memory: -autobegin 0]
+    set router [::tpathexp::router]
+} -body {
+    ::ttrek::web::user::initdb $db {db_dialect sqlite}
+    set mount [mount_google_accounts $router $db [::tink::aead::create_keyset AES256_GCM] \
+        [::tink::mac::create_keyset HMAC_SHA256] test-salt test-client test-secret \
+        https://site.test accounts@site.test us-east-1]
+    set response [$router dispatch {method GET path /user/login queryString {} headers {}} {addr 127.0.0.1}]
+    list [dict get $response statusCode] \
+        [string match */user/google/start* [dict get $response body]] \
+        [dict exists [$router match GET /user/google/callback] handler] \
+        [string match *test-secret* $response]
+} -cleanup {
+    $router destroy
+    if {[info exists mount]} {{*}[dict get $mount release]}
+    ::tpersist::db_disconnect $db
+} -result {200 1 1 0}
