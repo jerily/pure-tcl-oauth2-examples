@@ -9,7 +9,9 @@
     "twebserver": "^1.47.58",
     "tpathexp": "^1.2.0",
     "tpersist": "^0.1.5",
-    "web-user": "^0.6.0"
+    "ttrek-web-user": "^3.0.11",
+    "tpersist-sqlite": "^0.1.9",
+    "tsession-sqlite": "^1.0.2"
   },
   "devDependencies": {
     "tpersist": "^0.1.5"

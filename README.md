@@ -54,14 +54,25 @@ Google's authoritative setup and token-validation references:
 [OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)
 and [web-server OAuth](https://developers.google.com/identity/protocols/oauth2/web-server).
 
-## web-user integration
+## ttrek-web-user integration
 
-`examples/web-user-google.tcl` is a host adapter. Before mounting, set `ENV` to
-LOCAL or PROD, open the appropriate SQL connection, explicitly call
-`::web::user::initdb $connection`, and obtain persistent AEAD/MAC keyset JSON.
-Call `mount_google_accounts` with those keysets, an email hash salt, private Google
-credentials and the exact site origin. In this integration the callback is
-`$origin/user/google/callback`, **not** the standalone example's `/callback`.
-Credentials go through `-secret_config`; public properties never receive them.
-After removing routes call `::web::user::release $mount`, then close the host-owned connection. See web-user's Google Login documentation for linking,
-passwordless account management and local MFA behavior.
+`examples/web-user-google.tcl` mounts password and Google sign-in at `/user`.
+Open a SQLite connection through tpersist with `-autobegin 0`. Register the
+exact Google callback `$origin/user/google/callback` for the site's HTTPS origin.
+
+Supply persistent AEAD and MAC keyset JSON, a private email hash salt and the
+Google client credentials. For verification emails, provide an Amazon SES sender
+address and region. The adapter passes the secrets through `-secret_config`.
+
+```tcl
+package require pure-tcl-oauth2-examples
+source [::oauth2::examples::path web-user-google.tcl]
+# Initialize the schema once before starting workers.
+::ttrek::web::user::initdb $connection [dict create db_dialect [::tpersist::db_dialect $connection]]
+
+set mount [mount_google_accounts $router $connection $aeadKeyset $macKeyset $emailSalt \
+    $clientId $clientSecret $origin $emailFrom $emailRegion]
+# After removing the routes, release the mount before closing the connection.
+{*}[dict get $mount release]
+::tpersist::db_disconnect $connection
+```
